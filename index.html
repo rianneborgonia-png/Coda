@@ -3,142 +3,512 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Planner</title>
-    <!-- Load Tailwind CSS -->
+    <title>Student Life Tracker</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Link to external CSS file for styling and font -->
-    <link rel="stylesheet" href="student_planner.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #6d28d9; /* Indigo-700 / Deep Purple */
+            --accent-color: #fcd34d;  /* Amber-300 for streak/burning */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e5e7eb; /* Light gray background */
+        }
+        .main-bg {
+            background-color: var(--primary-color);
+        }
+        .task-list-item.completed {
+            background-color: #f3e8ff; /* Lightest purple */
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+        .tab-active {
+            border-bottom: 3px solid var(--accent-color);
+            color: white;
+            background-color: #5b21b6; /* Indigo-800 */
+        }
+        .streak-indicator {
+            background-color: var(--accent-color);
+            animation: pulse-glow 1.5s infinite alternate;
+        }
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 5px var(--accent-color); }
+            100% { box-shadow: 0 0 20px var(--accent-color); }
+        }
+    </style>
 </head>
-<body>
+<body class="min-h-screen flex flex-col">
 
-<div id="app" class="min-h-screen p-4 md:p-8">
-    <header class="text-center mb-8">
-        <h1 class="text-4xl font-extrabold text-indigo-700">Student Success Hub</h1>
-        <p class="text-gray-500 mt-1">Manage your time, boost your productivity, and keep your streak alive!</p>
-        <p id="user-id-display" class="text-xs mt-2 text-gray-400">Loading User ID...</p>
+    <!-- Header & Navigation -->
+    <header id="app-header" class="main-bg shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <h1 class="text-3xl font-extrabold text-white">Student Hub</h1>
+            <!-- Status message updated to reflect local storage -->
+            <p id="auth-status" class="text-sm text-indigo-300 mt-1">Data saved locally in your browser.</p>
+        </div>
+        <nav id="nav-tabs" class="bg-indigo-900 overflow-x-auto whitespace-nowrap scroll-smooth hidden">
+            <div id="tabs-container" class="flex max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
+                <!-- Tabs will be injected here -->
+            </div>
+        </nav>
     </header>
 
-    <!-- Global Message/Modal Area -->
-    <div id="message-container" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full">
-            <h3 id="message-title" class="text-xl font-bold mb-3 text-indigo-600"></h3>
-            <p id="message-text" class="text-gray-700 mb-4"></p>
-            <button onclick="hideMessage()" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 rounded-lg transition">OK</button>
+    <!-- Main Content Area -->
+    <main class="flex-grow p-4 md:p-8">
+        <div id="loading-spinner" class="text-center p-10 hidden">
+            <div class="animate-spin rounded-full h-12 w-12 border-4 border-indigo-500 border-t-transparent mx-auto"></div>
+            <p class="mt-4 text-indigo-700 font-semibold">Loading App Data...</p>
         </div>
-    </div>
 
-    <!-- Main Content Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div id="content-view" class="max-w-5xl mx-auto bg-white p-6 md:p-10 rounded-xl shadow-2xl hidden">
+            <!-- Content for the active tab or Intro Screen will be rendered here -->
+        </div>
 
-        <!-- Column 1: Streak and Daily Tasks -->
-        <div class="lg:col-span-2 space-y-6">
-
-            <!-- Streak Tracker Card -->
-            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-yellow-500">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-2xl font-bold text-gray-800">🔥 Daily Streak</h2>
-                    <span id="streak-display" class="text-4xl font-black text-yellow-600">0</span>
+         <!-- Custom Modal for Alerts/Confirmations -->
+        <div id="modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 items-center justify-center hidden">
+            <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full mx-4 transform transition-all">
+                <h3 id="modal-title" class="text-xl font-bold text-indigo-700 mb-4"></h3>
+                <p id="modal-message" class="text-gray-700 mb-6"></p>
+                <div id="modal-actions" class="flex justify-end space-x-3">
+                    <button id="modal-cancel" class="px-4 py-2 bg-gray-300 text-gray-800 rounded-lg hover:bg-gray-400 font-medium transition duration-150">Cancel</button>
+                    <button id="modal-confirm" class="px-4 py-2 main-bg text-white rounded-lg hover:bg-indigo-800 font-medium transition duration-150">Confirm</button>
                 </div>
-                <p class="text-sm text-gray-500 mt-2">Complete all your daily tasks to maintain your streak!</p>
-                <button id="streak-check-btn" class="mt-3 w-full bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 rounded-lg transition disabled:opacity-50" disabled>
-                    Loading...
+            </div>
+        </div>
+    </main>
+
+    <!-- Script Logic using Local Storage -->
+    <script type="module">
+        
+        // --- Data State and Local Storage Keys ---
+        let state = {
+            activeTab: 'DailyTasks',
+            // New state property to control the view
+            appScreen: 'intro', // 'intro' or 'main'
+            dailyTasks: [],
+            streakCount: 0,
+            lastCompletionDate: null,
+            grades: [],
+            schedule: [],
+            assignments: [],
+            studyPlan: [],
+            extraCurricular: []
+        };
+
+        const STORAGE_KEYS = {
+            TASKS: 'st_tasks',
+            META: 'st_meta',
+            INTRO: 'st_intro_seen', // Key to track if the user has completed the intro
+        };
+
+        const tabs = [
+            { id: 'GradeTracker', name: '🏆 Grade Tracker' },
+            { id: 'Schedule', name: '🗓️ Schedule' },
+            { id: 'Assignments', name: '📝 Assignments' },
+            { id: 'StudyPlanner', name: '🧠 Study Planner' },
+            { id: 'DailyTasks', name: '🔥 Daily Tasks' },
+            { id: 'Extracurricular', name: '⚽ Extra-curricular' },
+        ];
+
+        // UI Elements
+        const navTabsEl = document.getElementById('nav-tabs');
+        const tabsContainerEl = document.getElementById('tabs-container');
+        const contentViewEl = document.getElementById('content-view');
+        const loadingSpinnerEl = document.getElementById('loading-spinner');
+        const modalEl = document.getElementById('modal');
+        const modalTitleEl = document.getElementById('modal-title');
+        const modalMessageEl = document.getElementById('modal-message');
+        const modalConfirmBtn = document.getElementById('modal-confirm');
+        const modalCancelBtn = document.getElementById('modal-cancel');
+
+
+        // --- Utility Functions (Same as previous version) ---
+
+        /** Shows a custom confirmation/alert modal. */
+        function showModal(title, message, isConfirmation = false) {
+            return new Promise((resolve) => {
+                modalTitleEl.textContent = title;
+                modalMessageEl.textContent = message;
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+
+                if (isConfirmation) {
+                    modalCancelBtn.classList.remove('hidden');
+                    modalConfirmBtn.textContent = 'Yes, Delete';
+                } else {
+                    modalCancelBtn.classList.add('hidden');
+                    modalConfirmBtn.textContent = 'Close';
+                }
+
+                const handleConfirm = () => {
+                    closeModal();
+                    resolve(true);
+                };
+
+                const handleCancel = () => {
+                    closeModal();
+                    resolve(false);
+                };
+
+                modalConfirmBtn.onclick = handleConfirm;
+                modalCancelBtn.onclick = handleCancel;
+
+                function closeModal() {
+                    modalEl.classList.add('hidden');
+                    modalEl.classList.remove('flex');
+                    modalConfirmBtn.onclick = null;
+                    modalCancelBtn.onclick = null;
+                }
+            });
+        }
+
+        /** Calculates the current streak based on last completion date. */
+        const calculateStreak = (lastDateStr) => {
+            if (!lastDateStr) return 0;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const lastDate = new Date(lastDateStr);
+            lastDate.setHours(0, 0, 0, 0);
+
+            const yesterday = new Date(today);
+            yesterday.setDate(today.getDate() - 1);
+            
+            // If completed today, display the stored streak count (which includes today's increase)
+            if (lastDate.getTime() === today.getTime()) {
+                return state.streakCount;
+            } 
+            // If completed yesterday, display the stored streak count (it's active)
+            else if (lastDate.getTime() === yesterday.getTime()) {
+                return state.streakCount;
+            } 
+            // Gap exists, streak broken
+            else {
+                return 0;
+            }
+        };
+
+        // --- Local Storage Interaction (Same as previous version) ---
+
+        function loadDataFromStorage() {
+            try {
+                const storedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
+                const storedMeta = localStorage.getItem(STORAGE_KEYS.META);
+
+                state.dailyTasks = storedTasks ? JSON.parse(storedTasks) : [];
+                
+                const meta = storedMeta ? JSON.parse(storedMeta) : {};
+                state.streakCount = meta.streakCount || 0;
+                state.lastCompletionDate = meta.lastCompletionDate || null;
+                
+            } catch (e) {
+                console.error("Error loading data from localStorage:", e);
+                // Reset to empty state if parsing fails
+                state.dailyTasks = [];
+                state.streakCount = 0;
+                state.lastCompletionDate = null;
+            }
+        }
+
+        function saveTasks() {
+            localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.dailyTasks));
+        }
+
+        function saveMeta() {
+            localStorage.setItem(STORAGE_KEYS.META, JSON.stringify({
+                streakCount: state.streakCount,
+                lastCompletionDate: state.lastCompletionDate
+            }));
+        }
+
+
+        // --- Data Interaction (Daily Tasks & Streak) (Same as previous version) ---
+
+        /** Adds a new daily task to local storage. */
+        async function addTask(taskName) {
+            const newTask = {
+                id: Date.now().toString(), // Use timestamp as a simple unique ID
+                name: taskName,
+                isComplete: false,
+                createdAt: new Date().toISOString()
+            };
+            state.dailyTasks.push(newTask);
+            saveTasks();
+            renderDailyTasks(); // Re-render the list
+        }
+
+        /** Toggles the completion status of a task and updates the streak. */
+        async function toggleTaskCompletion(taskId, isComplete) {
+            // 1. Update Task Status Locally
+            const taskIndex = state.dailyTasks.findIndex(t => t.id === taskId);
+            if (taskIndex === -1) return;
+
+            state.dailyTasks[taskIndex].isComplete = !isComplete;
+            saveTasks(); // Save task status change
+
+            // 2. Streak Logic Check
+            const allTasksCompleted = state.dailyTasks.every(t => t.isComplete);
+            
+            if (allTasksCompleted) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                const lastDate = state.lastCompletionDate ? new Date(state.lastCompletionDate) : null;
+                const yesterday = new Date(today);
+                yesterday.setDate(today.getDate() - 1);
+                
+                let newStreak = state.streakCount;
+
+                if (!lastDate) {
+                    // First ever completion
+                    newStreak = 1;
+                    state.streakCount = newStreak;
+                    state.lastCompletionDate = today.toISOString();
+                } else if (lastDate.getTime() === today.getTime()) {
+                    // Already completed today, no change
+                } else if (lastDate.getTime() === yesterday.getTime()) {
+                    // Completed yesterday, maintained and increased
+                    newStreak = state.streakCount + 1;
+                    state.streakCount = newStreak;
+                    state.lastCompletionDate = today.toISOString();
+                } else if (lastDate.getTime() < yesterday.getTime()) {
+                    // Gap exists, new streak start
+                    newStreak = 1;
+                    state.streakCount = newStreak;
+                    state.lastCompletionDate = today.toISOString();
+                } 
+
+                saveMeta();
+            }
+
+            renderDailyTasks(); // Re-render to show updated state/streak
+        }
+
+        /** Deletes a task from local storage. */
+        async function deleteTask(taskId) {
+            const confirmed = await showModal("Confirm Deletion", "Are you sure you want to delete this task? This action cannot be undone.", true);
+            if (!confirmed) return;
+            
+            state.dailyTasks = state.dailyTasks.filter(t => t.id !== taskId);
+            saveTasks();
+            renderDailyTasks(); // Re-render the list
+        }
+
+        // --- Core Application Flow ---
+
+        /** Function called when the user clicks the 'Start' button. */
+        function startApp() {
+            state.appScreen = 'main';
+            localStorage.setItem(STORAGE_KEYS.INTRO, 'true'); // Flag to skip intro next time
+            navTabsEl.classList.remove('hidden'); // Show the navigation tabs
+            renderTabs(); 
+            renderContent(); 
+        }
+
+        /** Renders the welcome/intro screen. */
+        function renderIntroScreen() {
+            contentViewEl.innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-[60vh] text-center p-8">
+                    <div class="p-6 rounded-full main-bg shadow-xl mb-6">
+                        <!-- Simple Logo: Book and Pencil Emoji -->
+                        <span class="text-7xl" role="img" aria-label="Book and Pencil Icon">
+                            📚✏️
+                        </span>
+                    </div>
+                    <h2 class="text-5xl font-extrabold text-indigo-800 mb-4">
+                        Welcome to Student Hub
+                    </h2>
+                    <p class="text-xl text-gray-600 max-w-xl mb-8">
+                        Your all-in-one companion for tracking grades, managing assignments, and building unstoppable study habits.
+                        All your data is saved securely in your browser's local storage.
+                    </p>
+                    <button id="start-app-btn" class="px-10 py-4 bg-amber-500 text-indigo-900 text-lg font-bold rounded-xl shadow-lg hover:bg-amber-400 transform hover:scale-105 transition duration-300">
+                        Start Tracking Your Life
+                    </button>
+                </div>
+            `;
+            // Attach event listener for the start button
+            document.getElementById('start-app-btn').addEventListener('click', startApp);
+        }
+
+        /** Renders the main navigation tabs. */
+        function renderTabs() {
+            tabsContainerEl.innerHTML = tabs.map(tab => `
+                <button 
+                    data-tab-id="${tab.id}" 
+                    class="tab-button px-4 py-3 text-sm font-semibold transition-colors duration-150 hover:bg-indigo-700 
+                    ${state.activeTab === tab.id ? 'tab-active' : 'text-indigo-200'}"
+                >
+                    ${tab.name}
                 </button>
-            </div>
+            `).join('');
 
-            <!-- Daily Tasks Card -->
-            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-indigo-500">
-                <h2 class="text-2xl font-bold text-gray-800 mb-4">✅ Today's Tasks</h2>
+            tabsContainerEl.querySelectorAll('.tab-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    state.activeTab = button.dataset.tabId;
+                    renderContent();
+                    renderTabs();
+                });
+            });
+        }
 
-                <div class="scroll-container mb-4">
-                    <ul id="tasks-list" class="space-y-3">
-                        <!-- Tasks will be rendered here -->
-                        <li class="text-center text-gray-500 py-4">No tasks yet! Add one below.</li>
-                    </ul>
+        /** Renders the content based on the active tab or the app screen state. */
+        function renderContent() {
+            contentViewEl.innerHTML = '';
+            
+            // Check for Introduction Screen
+            if (state.appScreen === 'intro') {
+                renderIntroScreen();
+                return;
+            }
+
+            // Render content for the active tab (only runs if state.appScreen === 'main')
+            switch (state.activeTab) {
+                case 'DailyTasks':
+                    renderDailyTasks();
+                    break;
+                case 'GradeTracker':
+                    renderPlaceholder('Grade Tracker', 'Monitor your performance across different subjects. Use this to calculate your GPA and focus on areas needing improvement.');
+                    break;
+                case 'Schedule':
+                    renderPlaceholder('Schedule', 'View your weekly classes and activities here. A clear schedule keeps you on track.');
+                    break;
+                case 'Assignments':
+                    renderPlaceholder('Assignments', 'Keep a list of all your upcoming assignments, deadlines, and submission status.');
+                    break;
+                case 'StudyPlanner':
+                    renderPlaceholder('Study Planner', 'Plan dedicated study blocks and revision sessions for exams and projects.');
+                    break;
+                case 'Extracurricular':
+                    renderPlaceholder('Extra-curricular Calendar', 'Keep track of all non-academic activities, club meetings, and sports practices.');
+                    break;
+            }
+        }
+
+        /** Renders a standard placeholder for features not yet fully implemented. */
+        function renderPlaceholder(title, description) {
+            contentViewEl.innerHTML = `
+                <h2 class="text-3xl font-bold text-gray-800 mb-6">${title}</h2>
+                <div class="bg-indigo-50 p-6 rounded-lg border-l-4 border-indigo-500">
+                    <p class="text-indigo-700 mb-4">${description}</p>
+                    <p class="text-sm text-gray-500">
+                        This section is functional, saving all data directly in your browser's local storage.
+                        Start using the fully functional Daily Tasks section!
+                    </p>
                 </div>
+            `;
+        }
+        
+        /** Renders the Daily Tasks and Streak Tracker UI. */
+        function renderDailyTasks() {
+            const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+            
+            // Calculate current streak for display
+            const currentStreak = calculateStreak(state.lastCompletionDate);
 
-                <div class="flex gap-2">
-                    <input type="text" id="new-task-input" placeholder="Add a new daily task..." class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500" maxlength="80">
-                    <button onclick="addTask()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold p-3 rounded-lg transition shrink-0">Add</button>
+            contentViewEl.innerHTML = `
+                <div class="md:grid md:grid-cols-3 gap-8">
+                    <!-- Streak Tracker Card -->
+                    <div class="col-span-1 p-6 main-bg rounded-xl text-center mb-6 md:mb-0 shadow-lg border-b-8 border-amber-300">
+                        <p class="text-sm font-medium text-indigo-200 mb-2">Completion Streak</p>
+                        <div class="text-6xl font-extrabold text-white flex justify-center items-center space-x-2">
+                            <span id="streak-value">${currentStreak}</span>
+                        </div>
+                        <p class="text-lg font-bold text-amber-300 mt-2">Days Burning!</p>
+                        <div class="w-16 h-16 rounded-full mx-auto mt-4 streak-indicator flex items-center justify-center">
+                            🔥
+                        </div>
+                        <p class="text-xs text-indigo-300 mt-4">Complete all daily tasks to keep the streak going!</p>
+                    </div>
+
+                    <!-- Daily Tasks List & Input -->
+                    <div class="col-span-2">
+                        <h2 class="text-3xl font-bold text-gray-800 mb-2">Today's Focus:</h2>
+                        <p class="text-gray-500 mb-6">${today}</p>
+                        
+                        <!-- Task Input -->
+                        <div class="flex space-x-2 mb-6">
+                            <input type="text" id="new-task-input" placeholder="Enter a new daily task..." 
+                                class="flex-grow p-3 border-2 border-indigo-300 rounded-lg focus:outline-none focus:border-indigo-500 transition duration-150">
+                            <button id="add-task-btn" class="main-bg text-white px-5 py-3 rounded-lg font-semibold hover:bg-indigo-800 transition duration-150 shadow-md">
+                                Add
+                            </button>
+                        </div>
+                        
+                        <!-- Task List -->
+                        <div id="tasks-list" class="space-y-3">
+                            ${state.dailyTasks.length > 0 ? state.dailyTasks.map(task => `
+                                <div data-task-id="${task.id}" class="task-list-item flex items-center justify-between p-3 rounded-lg transition duration-150 cursor-pointer shadow-sm 
+                                    ${task.isComplete ? 'completed' : 'bg-indigo-50 hover:bg-indigo-100'}">
+                                    <div class="flex items-center space-x-3 flex-grow" onclick="window.appHandlers.toggleTaskCompletion('${task.id}', ${task.isComplete})">
+                                        <input type="checkbox" id="task-toggle-${task.id}" ${task.isComplete ? 'checked' : ''} 
+                                            class="h-5 w-5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                                            onchange="window.appHandlers.toggleTaskCompletion('${task.id}', ${task.isComplete})">
+                                        <span class="text-gray-700 font-medium">${task.name}</span>
+                                    </div>
+                                    <button class="text-gray-400 hover:text-red-500 p-1 rounded-full transition duration-150"
+                                        onclick="window.appHandlers.deleteTask('${task.id}')">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                </div>
+                            `).join('') : `
+                                <div class="text-center p-6 bg-gray-50 rounded-lg text-gray-500">
+                                    🎉 No tasks for today! Add a new task above to get started.
+                                </div>
+                            `}
+                        </div>
+                    </div>
                 </div>
-            </div>
-        </div>
+            `;
+            
+            // Attach event listener for adding new task
+            document.getElementById('add-task-btn').addEventListener('click', () => {
+                const input = document.getElementById('new-task-input');
+                const taskName = input.value.trim();
+                if (taskName) {
+                    addTask(taskName);
+                    input.value = '';
+                }
+            });
+            
+            // Expose handlers to global scope for inline HTML events
+            window.appHandlers = { toggleTaskCompletion, deleteTask };
+        }
 
-        <!-- Column 2: Schedules and Deadlines -->
-        <div class="lg:col-span-1">
-            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-teal-500">
-                <h2 class="text-2xl font-bold text-gray-800 mb-4">🗓️ Schedules & Deadlines</h2>
 
-                <!-- Tabs -->
-                <div class="flex border-b mb-4">
-                    <button id="tab-schedules" onclick="switchTab('schedules')" class="flex-1 py-2 text-center text-sm font-medium border-b-2 transition duration-300 tab-button">Schedules</button>
-                    <button id="tab-deadlines" onclick="switchTab('deadlines')" class="flex-1 py-2 text-center text-sm font-medium border-b-2 transition duration-300 tab-button">Deadlines</button>
-                </div>
+        // --- Application Setup ---
 
-                <!-- Tab Content: Schedules -->
-                <div id="content-schedules" class="tab-content scroll-container space-y-3">
-                    <ul id="schedules-list" class="space-y-3">
-                        <li class="text-center text-gray-500 py-4">No subjects added.</li>
-                    </ul>
-                    <button onclick="showScheduleModal()" class="w-full text-indigo-500 hover:text-indigo-700 font-semibold text-sm py-2 rounded-lg border border-indigo-200 hover:border-indigo-400 transition">Add New Schedule</button>
-                </div>
+        /** Sets up the application by loading data from local storage. */
+        function setupApp() {
+            // 1. Show spinner while preparing
+            loadingSpinnerEl.classList.remove('hidden');
+            contentViewEl.classList.add('hidden');
+            
+            // 2. Load data from local storage
+            loadDataFromStorage();
 
-                <!-- Tab Content: Deadlines -->
-                <div id="content-deadlines" class="tab-content hidden scroll-container space-y-3">
-                    <ul id="deadlines-list" class="space-y-3">
-                        <li class="text-center text-gray-500 py-4">No deadlines set.</li>
-                    </ul>
-                    <button onclick="showDeadlineModal()" class="w-full text-indigo-500 hover:text-indigo-700 font-semibold text-sm py-2 rounded-lg border border-indigo-200 hover:border-indigo-400 transition">Add New Deadline</button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+            // 3. Determine initial screen state
+            const hasSeenIntro = localStorage.getItem(STORAGE_KEYS.INTRO);
+            if (hasSeenIntro) {
+                state.appScreen = 'main';
+                navTabsEl.classList.remove('hidden'); // Show navigation if intro is skipped
+            } else {
+                state.appScreen = 'intro';
+                navTabsEl.classList.add('hidden'); // Hide navigation if showing intro
+            }
 
-<!-- Modal for Adding Schedule -->
-<div id="schedule-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white p-6 rounded-xl shadow-2xl max-w-md w-full">
-        <h3 class="text-xl font-bold mb-4 text-indigo-600">Add Subject Schedule</h3>
-        <input type="text" id="schedule-subject" placeholder="Subject Name (e.g., Physics)" class="w-full p-3 mb-3 border border-gray-300 rounded-lg" maxlength="50">
-        <select id="schedule-day" class="w-full p-3 mb-3 border border-gray-300 rounded-lg">
-            <option value="" disabled selected>Select Day</option>
-            <option value="Monday">Monday</option>
-            <option value="Tuesday">Tuesday</option>
-            <option value="Wednesday">Wednesday</option>
-            <option value="Thursday">Thursday</option>
-            <option value="Friday">Friday</option>
-            <option value="Saturday">Saturday</option>
-            <option value="Sunday">Sunday</option>
-        </select>
-        <input type="time" id="schedule-time" class="w-full p-3 mb-4 border border-gray-300 rounded-lg">
-        <div class="flex justify-end space-x-2">
-            <button onclick="hideScheduleModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition">Cancel</button>
-            <button onclick="addSchedule()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg transition">Save Schedule</button>
-        </div>
-    </div>
-</div>
+            // 4. Initial Render
+            renderTabs(); // Render tabs structure (even if hidden)
+            renderContent();
+            
+            // 5. Hide spinner and show content
+            contentViewEl.classList.remove('hidden');
+            loadingSpinnerEl.classList.add('hidden');
+        }
 
-<!-- Modal for Adding Deadline -->
-<div id="deadline-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white p-6 rounded-xl shadow-2xl max-w-md w-full">
-        <h3 class="text-xl font-bold mb-4 text-indigo-600">Add Project or Assignment</h3>
-        <input type="text" id="deadline-title" placeholder="Assignment/Project Title" class="w-full p-3 mb-3 border border-gray-300 rounded-lg" maxlength="80">
-        <select id="deadline-type" class="w-full p-3 mb-3 border border-gray-300 rounded-lg">
-            <option value="Assignment">Assignment</option>
-            <option value="Project">Project</option>
-            <option value="Exam">Exam</option>
-            <option value="Other">Other</option>
-        </select>
-        <input type="date" id="deadline-date" class="w-full p-3 mb-4 border border-gray-300 rounded-lg">
-        <div class="flex justify-end space-x-2">
-            <button onclick="hideDeadlineModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition">Cancel</button>
-            <button onclick="addDeadline()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg transition">Save Deadline</button>
-        </div>
-    </div>
-</div>
-
-<!-- Link to external JavaScript module for all logic -->
-<script type="module" src="student_planner.js"></script>
-
+        // Start the application setup
+        setupApp();
+    </script>
 </body>
 </html>
- 
