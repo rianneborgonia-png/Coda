@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Planner</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Link to external CSS file for styling and font -->
+    <link rel="stylesheet" href="student_planner.css">
+</head>
+<body>
+
+<div id="app" class="min-h-screen p-4 md:p-8">
+    <header class="text-center mb-8">
+        <h1 class="text-4xl font-extrabold text-indigo-700">Student Success Hub</h1>
+        <p class="text-gray-500 mt-1">Manage your time, boost your productivity, and keep your streak alive!</p>
+        <p id="user-id-display" class="text-xs mt-2 text-gray-400">Loading User ID...</p>
+    </header>
+
+    <!-- Global Message/Modal Area -->
+    <div id="message-container" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full">
+            <h3 id="message-title" class="text-xl font-bold mb-3 text-indigo-600"></h3>
+            <p id="message-text" class="text-gray-700 mb-4"></p>
+            <button onclick="hideMessage()" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 rounded-lg transition">OK</button>
+        </div>
+    </div>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Column 1: Streak and Daily Tasks -->
+        <div class="lg:col-span-2 space-y-6">
+
+            <!-- Streak Tracker Card -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-yellow-500">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-2xl font-bold text-gray-800">🔥 Daily Streak</h2>
+                    <span id="streak-display" class="text-4xl font-black text-yellow-600">0</span>
+                </div>
+                <p class="text-sm text-gray-500 mt-2">Complete all your daily tasks to maintain your streak!</p>
+                <button id="streak-check-btn" class="mt-3 w-full bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 rounded-lg transition disabled:opacity-50" disabled>
+                    Loading...
+                </button>
+            </div>
+
+            <!-- Daily Tasks Card -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-indigo-500">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">✅ Today's Tasks</h2>
+
+                <div class="scroll-container mb-4">
+                    <ul id="tasks-list" class="space-y-3">
+                        <!-- Tasks will be rendered here -->
+                        <li class="text-center text-gray-500 py-4">No tasks yet! Add one below.</li>
+                    </ul>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="new-task-input" placeholder="Add a new daily task..." class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500" maxlength="80">
+                    <button onclick="addTask()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold p-3 rounded-lg transition shrink-0">Add</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 2: Schedules and Deadlines -->
+        <div class="lg:col-span-1">
+            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-teal-500">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">🗓️ Schedules & Deadlines</h2>
+
+                <!-- Tabs -->
+                <div class="flex border-b mb-4">
+                    <button id="tab-schedules" onclick="switchTab('schedules')" class="flex-1 py-2 text-center text-sm font-medium border-b-2 transition duration-300 tab-button">Schedules</button>
+                    <button id="tab-deadlines" onclick="switchTab('deadlines')" class="flex-1 py-2 text-center text-sm font-medium border-b-2 transition duration-300 tab-button">Deadlines</button>
+                </div>
+
+                <!-- Tab Content: Schedules -->
+                <div id="content-schedules" class="tab-content scroll-container space-y-3">
+                    <ul id="schedules-list" class="space-y-3">
+                        <li class="text-center text-gray-500 py-4">No subjects added.</li>
+                    </ul>
+                    <button onclick="showScheduleModal()" class="w-full text-indigo-500 hover:text-indigo-700 font-semibold text-sm py-2 rounded-lg border border-indigo-200 hover:border-indigo-400 transition">Add New Schedule</button>
+                </div>
+
+                <!-- Tab Content: Deadlines -->
+                <div id="content-deadlines" class="tab-content hidden scroll-container space-y-3">
+                    <ul id="deadlines-list" class="space-y-3">
+                        <li class="text-center text-gray-500 py-4">No deadlines set.</li>
+                    </ul>
+                    <button onclick="showDeadlineModal()" class="w-full text-indigo-500 hover:text-indigo-700 font-semibold text-sm py-2 rounded-lg border border-indigo-200 hover:border-indigo-400 transition">Add New Deadline</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for Adding Schedule -->
+<div id="schedule-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white p-6 rounded-xl shadow-2xl max-w-md w-full">
+        <h3 class="text-xl font-bold mb-4 text-indigo-600">Add Subject Schedule</h3>
+        <input type="text" id="schedule-subject" placeholder="Subject Name (e.g., Physics)" class="w-full p-3 mb-3 border border-gray-300 rounded-lg" maxlength="50">
+        <select id="schedule-day" class="w-full p-3 mb-3 border border-gray-300 rounded-lg">
+            <option value="" disabled selected>Select Day</option>
+            <option value="Monday">Monday</option>
+            <option value="Tuesday">Tuesday</option>
+            <option value="Wednesday">Wednesday</option>
+            <option value="Thursday">Thursday</option>
+            <option value="Friday">Friday</option>
+            <option value="Saturday">Saturday</option>
+            <option value="Sunday">Sunday</option>
+        </select>
+        <input type="time" id="schedule-time" class="w-full p-3 mb-4 border border-gray-300 rounded-lg">
+        <div class="flex justify-end space-x-2">
+            <button onclick="hideScheduleModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition">Cancel</button>
+            <button onclick="addSchedule()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg transition">Save Schedule</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for Adding Deadline -->
+<div id="deadline-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white p-6 rounded-xl shadow-2xl max-w-md w-full">
+        <h3 class="text-xl font-bold mb-4 text-indigo-600">Add Project or Assignment</h3>
+        <input type="text" id="deadline-title" placeholder="Assignment/Project Title" class="w-full p-3 mb-3 border border-gray-300 rounded-lg" maxlength="80">
+        <select id="deadline-type" class="w-full p-3 mb-3 border border-gray-300 rounded-lg">
+            <option value="Assignment">Assignment</option>
+            <option value="Project">Project</option>
+            <option value="Exam">Exam</option>
+            <option value="Other">Other</option>
+        </select>
+        <input type="date" id="deadline-date" class="w-full p-3 mb-4 border border-gray-300 rounded-lg">
+        <div class="flex justify-end space-x-2">
+            <button onclick="hideDeadlineModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition">Cancel</button>
+            <button onclick="addDeadline()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg transition">Save Deadline</button>
+        </div>
+    </div>
+</div>
+
+<!-- Link to external JavaScript module for all logic -->
+<script type="module" src="student_planner.js"></script>
+
+</body>
+</html>
+ 

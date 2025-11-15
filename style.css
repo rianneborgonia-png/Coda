@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+body {
+    /* Sets the Inter font and light purple background, respecting the latest color request */
+    font-family: 'Inter', sans-serif;
+    background-color: #F5F3FF; /* Light Purple Background */
+}
+.scroll-container {
+    /* Defines a fixed height for overflow content */
+    max-height: 400px;
+    overflow-y: auto;
+}
+/* Custom scrollbar style for aesthetics */
+.scroll-container::-webkit-scrollbar {
+    width: 6px;
+}
+.scroll-container::-webkit-scrollbar-thumb {
+    /* Uses the primary indigo color */
+    background-color: #6366f1;
+    border-radius: 3px;
+}
+
